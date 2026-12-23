@@ -1,6 +1,6 @@
 # Catalog & Inventory BFF
 
-The admin frontend needs one row per product, but the catalog and its stock levels live in different services. This Go backend for frontend (BFF) combines a page from **Products** with availability from **Inventory**. When an admin opens a product, the BFF fetches its variants. When a delivery arrives, the BFF submits a stock receipt to Inventory.
+The beauty shop admin frontend uses this BFF to list products with their stock levels, inspect pack sizes and prices, and receive deliveries by lot. **Products** owns the catalog and **Inventory** owns stock.
 
 ## Run locally
 
@@ -29,16 +29,18 @@ Set `BFF_API_URL=http://localhost:8091` **in the admin frontend**. The BFF adds 
 | Method | Path                      | Successful response                                                                   |
 | ------ | ------------------------- | ------------------------------------------------------------------------------------- |
 | `GET`  | `/api/bff/products`       | `200` · Page of product summaries with total availability per product.                |
-| `GET`  | `/api/bff/products/:id`   | `200` · Product details, including variants and their public IDs.                     |
+| `GET`  | `/api/bff/products/:id`   | `200` · Product details, including ingredients, usage, version, and packs.            |
 | `POST` | `/api/bff/stock-receipts` | `201` · Created receipt, including its public ID and the cost allocated to each line. |
 
 ### Read the catalog
 
 The list forwards query parameters to Products and preserves its order and pagination: `items`, `page`, `limit`, `total`, `total_pages`, and `has_next`. The BFF requests availability for each product on that page, with a shared two-second budget for the inventory lookups.
 
+Filter the list with `q`, `category`, `type`, or `skin_type` (for example, `?skin_type=dry`). Each summary includes `skin_types` and, when available, `from_price`. The detail endpoint calls `/api/products/:id` regardless of the caller's `Authorization` header. Prices, discounts, amounts, and units belong to individual packs.
+
 | `availability` | Meaning                                                                              |
 | -------------- | ------------------------------------------------------------------------------------ |
-| `7`            | Seven units are available across the product's variants.                             |
+| `7`            | Seven units are available across the product's packs.                                |
 | `0`            | Inventory confirmed that no units are available.                                     |
 | `null`         | Availability is unknown. The lookup failed, timed out, or found no inventory record. |
 
@@ -47,16 +49,19 @@ A failed inventory lookup does not remove the product from the list. If Products
 ### Receive stock
 
 1. Get the product details using the product's `public_id` in `GET /api/bff/products/:id`.
-2. Select the delivered variants. Use each **variant's** `public_id` as `variant_id`, not the parent product ID.
-3. Submit one receipt with the delivered quantities and the **total purchase cost**. Inventory allocates that cost across the receipt lines; the request does not take a per-variant unit price.
+2. Select the delivered pack. Use its `public_id` as `pack_id`, not the parent product ID.
+3. Enter one line per pack and lot. Include the lot code, expiry date (`YYYY-MM-DD`), and quantity.
+4. Submit the receipt with the total purchase cost. Inventory allocates that cost across the lines.
 
-Example request body for three units of one variant:
+Example request for three units of the same pack from one lot:
 
 ```json
 {
   "total_cost": 12000,
   "currency": "HUF",
-  "items": [{ "variant_id": "550e8400-e29b-41d4-a716-446655440000", "quantity": 3 }]
+  "items": [
+    { "pack_id": "550e8400-e29b-41d4-a716-446655440000", "lot_code": "A24", "expires_on": "2028-04-30", "quantity": 3 }
+  ]
 }
 ```
 

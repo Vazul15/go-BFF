@@ -27,13 +27,13 @@ func (client *ProductsClient) GetProducts(ctx context.Context, query url.Values,
 	return prdListResp, err
 }
 
-func (client *ProductsClient) CreateProduct(ctx context.Context, productReq product.Product, authorization string) (product.Product, error) {
+func (client *ProductsClient) CreateProduct(ctx context.Context, productReq product.CreateProduct, authorization string) (product.Product, error) {
 	var result product.Product
 	err := client.sender.Send(ctx, restsender.Request{Operation: "create_product", Method: http.MethodPost, URL: client.productsURL, Authorization: authorization, Body: productReq, ExpectedStatus: http.StatusCreated}, &result)
 	return result, err
 }
 
-func (client *ProductsClient) PutUpdateProduct(ctx context.Context, productID string, productReq product.Product, authorization string) (product.Product, error) {
+func (client *ProductsClient) PutUpdateProduct(ctx context.Context, productID string, productReq product.UpdateProduct, authorization string) (product.Product, error) {
 	var result product.Product
 	address := client.productsURL + "/" + productID
 	err := client.sender.Send(ctx, restsender.Request{Operation: "update_product", Method: http.MethodPut, URL: address, Authorization: authorization, Body: productReq, ExpectedStatus: http.StatusOK}, &result)

@@ -1,4 +1,4 @@
-module github.com/Vazul15/go-BFF
+module bff
 
 go 1.27.5
 

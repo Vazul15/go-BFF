@@ -7,7 +7,9 @@ import (
 )
 
 type ReceiptItem struct {
-	VariantID uuid.UUID `json:"variant_id" binding:"required"`
+	PackID    uuid.UUID `json:"pack_id" binding:"required"`
+	LotCode   string    `json:"lot_code" binding:"required"`
+	ExpiresOn string    `json:"expires_on" binding:"required,datetime=2006-01-02"`
 	Quantity  int64     `json:"quantity" binding:"gt=0"`
 }
 
