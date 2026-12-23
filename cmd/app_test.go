@@ -12,9 +12,9 @@ import (
 func TestAdminProductRoute(t *testing.T) {
 	const productID = "550e8400-e29b-41d4-a716-446655440000"
 	product := map[string]any{
-		"public_id": productID, "name": "Shirt", "slug": "shirt", "brand": "Example",
-		"category": "tops", "gender": "unisex", "price": float64(1200),
-		"discount_price": float64(900), "currency": "HUF", "main_image_url": "/shirt.jpg",
+		"public_id": productID, "name": "Face serum", "slug": "face-serum", "brand": "Example",
+		"category": "skincare", "skin_types": []any{"dry"}, "from_price": float64(1200),
+		"currency": "HUF", "main_image_url": "/serum.jpg",
 	}
 	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
 		switch req.URL.Path {
@@ -22,6 +22,9 @@ func TestAdminProductRoute(t *testing.T) {
 			if req.URL.Query().Get("page") == "bad" {
 				http.Error(writer, "private upstream error", 400)
 				return
+			}
+			if req.URL.Query().Get("skin_type") != "dry" {
+				t.Error("skin_type filter not forwarded")
 			}
 			if err := json.NewEncoder(writer).Encode(map[string]any{
 				"items": []map[string]any{product}, "page": 1, "total": 1, "limit": 20, "total_pages": 1, "has_next": false,
@@ -48,7 +51,7 @@ func TestAdminProductRoute(t *testing.T) {
 		return response
 	}
 	const path = "/api/bff/products"
-	response := request(path)
+	response := request(path + "?skin_type=dry")
 	var page struct {
 		Items []map[string]any
 	}

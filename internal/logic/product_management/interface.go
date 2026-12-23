@@ -7,6 +7,6 @@ import (
 )
 
 type IProductOrchestrator interface {
-	CreateProduct(ctx *gin.Context, productReq product.Product) (product.Product, error)
-	UpdateProduct(ctx *gin.Context, productReq product.Product) (product.Product, error)
+	CreateProduct(ctx *gin.Context, productReq product.CreateProduct) (product.Product, error)
+	UpdateProduct(ctx *gin.Context, productReq product.UpdateProduct) (product.Product, error)
 }

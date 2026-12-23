@@ -15,8 +15,8 @@ type IProductReader interface {
 
 type IProductHandler interface {
 	IProductReader
-	CreateProduct(context.Context, product.Product, string) (product.Product, error)
-	PutUpdateProduct(context.Context, string, product.Product, string) (product.Product, error)
+	CreateProduct(context.Context, product.CreateProduct, string) (product.Product, error)
+	PutUpdateProduct(context.Context, string, product.UpdateProduct, string) (product.Product, error)
 }
 
 var _ IProductHandler = (*ProductsClient)(nil)

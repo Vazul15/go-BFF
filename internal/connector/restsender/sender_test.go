@@ -37,21 +37,22 @@ func TestAvailabilityRejectsWrongProduct(t *testing.T) {
 }
 
 func TestSendJSON(t *testing.T) {
-	productID, variantID := uuid.New(), uuid.New()
+	productID, packID := uuid.New(), uuid.New()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		var payload product.Product
-		if req.URL.Path != "/api/products" || req.Method != http.MethodPost || req.Header.Get("Content-Type") != "application/json" || req.Header.Get("Authorization") != "Bearer example" || json.NewDecoder(req.Body).Decode(&payload) != nil || payload.Name != "shirt" {
+		var payload product.CreateProduct
+		if req.URL.Path != "/api/products" || req.Method != http.MethodPost || req.Header.Get("Content-Type") != "application/json" || req.Header.Get("Authorization") != "Bearer example" || json.NewDecoder(req.Body).Decode(&payload) != nil || payload.Name != "Serum" || len(payload.Packs) != 1 || payload.Packs[0].Amount != 30 {
 			t.Error("invalid JSON request")
 		}
 		w.WriteHeader(http.StatusCreated)
-		fmt.Fprintf(w, `{"public_id":"%s","variants":[{"public_id":"%s"}]}`, productID, variantID)
+		fmt.Fprintf(w, `{"public_id":"%s","packs":[{"public_id":"%s"}]}`, productID, packID)
 	}))
 	defer upstream.Close()
 	sender := restsender.MustNew(upstream.Client(), prometheus.NewRegistry())
-	var create product.Product
-	create.Name = "shirt"
+	var create product.CreateProduct
+	create.Name = "Serum"
+	create.Packs = []product.PackFields{{Amount: 30, Unit: "ml", SKU: "SER30", Price: 1200}}
 	result, err := products.MustNew(sender, upstream.URL).CreateProduct(context.Background(), create, "Bearer example")
-	if err != nil || result.PublicID != productID || len(result.Variants) != 1 || result.Variants[0].PublicID != variantID {
+	if err != nil || result.PublicID != productID || len(result.Packs) != 1 || result.Packs[0].PublicID != packID {
 		t.Fatalf("result=%v err=%v", result, err)
 	}
 }
