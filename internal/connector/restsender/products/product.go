@@ -50,6 +50,16 @@ func (client *ProductsClient) CreateProductPack(ctx context.Context, productID s
 	return result, err
 }
 
+func (client *ProductsClient) UpdateProductPack(ctx context.Context, packID string, update product.UpdateProductPack, authorization string) (product.ProductPack, error) {
+	var result product.ProductPack
+	err := client.sender.Send(ctx, restsender.Request{Operation: "update_product_pack", Method: http.MethodPut, URL: client.adminProductsURL + "/packs/" + packID, Authorization: authorization, Body: update, ExpectedStatus: http.StatusOK}, &result)
+	return result, err
+}
+
+func (client *ProductsClient) DeleteProductPack(ctx context.Context, packID, authorization string) error {
+	return client.sender.Send(ctx, restsender.Request{Operation: "delete_product_pack", Method: http.MethodDelete, URL: client.adminProductsURL + "/packs/" + packID, Authorization: authorization, ExpectedStatus: http.StatusNoContent}, nil)
+}
+
 func (client *ProductsClient) CreateProduct(ctx context.Context, productReq product.CreateProduct, authorization string) (product.Product, error) {
 	var result product.Product
 	err := client.sender.Send(ctx, restsender.Request{Operation: "create_product", Method: http.MethodPost, URL: client.adminProductsURL, Authorization: authorization, Body: productReq, ExpectedStatus: http.StatusCreated}, &result)

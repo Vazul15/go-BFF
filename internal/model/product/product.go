@@ -49,6 +49,11 @@ type ProductPack struct {
 	DiscountPercent *int32    `json:"discount_percent,omitempty"`
 }
 
+type UpdateProductPack struct {
+	PackFields
+	Version int64 `json:"version"`
+}
+
 type Product struct {
 	ProductFields
 	PublicID uuid.UUID     `json:"public_id"`

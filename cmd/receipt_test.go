@@ -46,6 +46,26 @@ func receiptRouteUpstream(t *testing.T, id, draftID, item string) http.HandlerFu
 			t.Error("authorization not forwarded")
 		}
 		switch req.Method + " " + req.URL.Path {
+		case "PUT /api/products/admin/packs/" + id:
+			var pack struct {
+				Version, Price, Amount int
+				SKU, Unit              string
+			}
+			if err := json.NewDecoder(req.Body).Decode(&pack); err != nil || pack.Price != 1500 || pack.Amount != 30 || pack.SKU != "SER30" || pack.Unit != "ml" {
+				t.Errorf("unexpected pack update: %+v, %v", pack, err)
+			}
+			if pack.Version != 2 {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
+			w.Write([]byte(`{"public_id":"` + id + `","version":3,"price":1500}`))
+		case "DELETE /api/products/admin/packs/" + id:
+			if req.ContentLength != 0 {
+				t.Error("pack delete must not send a body")
+			}
+			w.WriteHeader(http.StatusNoContent)
+		case "DELETE /api/products/admin/packs/" + draftID:
+			w.WriteHeader(http.StatusNotFound)
 		case "DELETE /api/products/admin/" + id:
 			if req.ContentLength != 0 {
 				t.Error("delete request must not contain a body")
@@ -127,6 +147,13 @@ func TestReceiptRoutes(t *testing.T) {
 		{"GET", "/api/bff/products/" + draftID, "", 200, `"packs":[]`},
 		{"POST", "/api/bff/products/" + draftID + "/packs", `{"sku":"SER30","amount":30,"price":1200,"unit":"ml"}`, 201, `"public_id":"` + id + `"`},
 		{"POST", "/api/bff/products/invalid/packs", `{}`, 400, ""},
+		{"PUT", "/api/bff/products/packs/" + id, `{"sku":"SER30","amount":30,"price":1500,"unit":"ml","version":2}`, 200, `"version":3`},
+		{"PUT", "/api/bff/products/packs/" + id, `{"sku":"SER30","amount":30,"price":1500,"unit":"ml","version":1}`, 409, ""},
+		{"PUT", "/api/bff/products/packs/invalid", `{}`, 400, ""},
+		{"PUT", "/api/bff/products/packs/" + id, `{`, 400, ""},
+		{"DELETE", "/api/bff/products/packs/" + id, "", 204, ""},
+		{"DELETE", "/api/bff/products/packs/" + draftID, "", 404, ""},
+		{"DELETE", "/api/bff/products/packs/invalid", "", 400, ""},
 		{"POST", "/api/bff/products/" + draftID + "/packs", `{`, 400, ""},
 		{"GET", "/api/bff/products/invalid", "", 400, ""},
 		{"PUT", "/api/bff/products/" + id, `{"name":"Serum","version":2}`, 200, `"version":3`},

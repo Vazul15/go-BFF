@@ -5,6 +5,7 @@ import (
 	"bff/internal/connector/restsender/inventory"
 	"bff/internal/connector/restsender/products"
 	"bff/internal/connector/restserver/endpoint/delete_product"
+	"bff/internal/connector/restserver/endpoint/delete_product_pack"
 	getProduct "bff/internal/connector/restserver/endpoint/get_product"
 	getProducts "bff/internal/connector/restserver/endpoint/get_products"
 	withAvailability "bff/internal/connector/restserver/endpoint/get_products_with_availability"
@@ -12,6 +13,7 @@ import (
 	"bff/internal/connector/restserver/endpoint/post_product_pack"
 	createStockReceipt "bff/internal/connector/restserver/endpoint/post_stock_receipt"
 	"bff/internal/connector/restserver/endpoint/put_product"
+	"bff/internal/connector/restserver/endpoint/put_product_pack"
 	"bff/internal/connector/restserver/router"
 	"bff/internal/logic/catalog"
 	inventorylogic "bff/internal/logic/inventory"
@@ -66,7 +68,9 @@ func Init() (*app, error) {
 		post_product_pack.MustNew(productLogic),
 		createStockReceipt.MustNew(stockLogic),
 		put_product.MustNew(productLogic),
+		put_product_pack.MustNew(productLogic),
 		delete_product.MustNew(productLogic),
+		delete_product_pack.MustNew(productLogic),
 	)
 	server, err := restserver.New(cfg.server, restserver.WithMetricsRegisterer(registry))
 	if err != nil {
