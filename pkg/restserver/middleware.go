@@ -10,8 +10,9 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/Vazul15/go-lib-logger/logctx"
+
 	"github.com/gin-gonic/gin"
-	"github.com/Vazul15/go-lib-logger/model/logctx"
 )
 
 // WithManagementAccessLogPaths sets the exact registered GET/HEAD routes whose

@@ -11,10 +11,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Vazul15/go-lib-logger"
+	"github.com/Vazul15/go-lib-logger/logctx"
+
 	"github.com/gin-gonic/gin"
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/Vazul15/go-lib-logger/connector/logger"
-	"github.com/Vazul15/go-lib-logger/model/logctx"
 )
 
 func TestHTTPObservability(t *testing.T) {

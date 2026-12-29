@@ -10,13 +10,17 @@ import (
 
 type IProductReader interface {
 	GetProduct(context.Context, string, string) (product.Product, error)
+	GetAdminProduct(context.Context, string, string) (product.Product, error)
 	GetProducts(context.Context, url.Values, string) (model.Page[product.ProductListItemDTO], error)
+	GetAdminProducts(context.Context, url.Values, string) (model.Page[product.ProductListItemDTO], error)
 }
 
 type IProductHandler interface {
 	IProductReader
+	DeleteProduct(context.Context, string, string) error
+	CreateProductPack(context.Context, string, product.PackFields, string) (product.ProductPack, error)
 	CreateProduct(context.Context, product.CreateProduct, string) (product.Product, error)
-	PutUpdateProduct(context.Context, string, product.UpdateProduct, string) (product.Product, error)
+	UpdateProduct(context.Context, string, product.UpdateProduct, string) (product.Product, error)
 }
 
 var _ IProductHandler = (*ProductsClient)(nil)

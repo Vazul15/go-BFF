@@ -1,18 +1,27 @@
 package product_management
 
-import "bff/internal/connector/restsender/products"
+import (
+	"bff/internal/connector/restsender/products"
+	"errors"
+)
 
 type ProductOrchestrator struct {
-	sender products.IProductHandler
+	productHandler products.IProductHandler
 }
 
-func NewProductOrchestrator(sender products.IProductHandler) *ProductOrchestrator {
-	return &ProductOrchestrator{
-		sender: sender,
+func New(sender products.IProductHandler) (*ProductOrchestrator, error) {
+	if sender == nil {
+		return nil, errors.New("missing dependency: ")
 	}
+	return &ProductOrchestrator{
+		productHandler: sender,
+	}, nil
 }
 
-func MustNewProductOrchestrator(sender products.IProductHandler) *ProductOrchestrator {
-	
-	return NewProductOrchestrator(sender)
+func MustNew(sender products.IProductHandler) *ProductOrchestrator {
+	orchestrator, err := New(sender)
+	if err != nil {
+		panic("failed to create ProductOrchestrator")
+	}
+	return orchestrator
 }

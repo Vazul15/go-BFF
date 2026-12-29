@@ -8,8 +8,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Vazul15/go-lib-logger/logctx"
+
 	"github.com/google/uuid"
-	"github.com/Vazul15/go-lib-logger/model/logctx"
 )
 
 type Handler struct {

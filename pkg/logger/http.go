@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Vazul15/go-lib-logger/model/logctx"
+	"github.com/Vazul15/go-lib-logger/logctx"
 )
 
 // MiddlewareOption configures HTTPMiddleware.

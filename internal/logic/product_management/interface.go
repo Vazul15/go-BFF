@@ -1,12 +1,26 @@
 package product_management
 
 import (
-	"bff/internal/model/product"
+	"context"
+	"net/url"
 
-	"github.com/gin-gonic/gin"
+	"bff/internal/model"
+	"bff/internal/model/product"
 )
 
-type IProductOrchestrator interface {
-	CreateProduct(ctx *gin.Context, productReq product.CreateProduct) (product.Product, error)
-	UpdateProduct(ctx *gin.Context, productReq product.UpdateProduct) (product.Product, error)
+type IProductReader interface {
+	GetProducts(context.Context, url.Values, string) (model.Page[product.ProductListItemDTO], error)
+	GetAdminProduct(context.Context, string, string) (product.Product, error)
+	GetAdminProducts(context.Context, url.Values, string) (model.Page[product.ProductListItemDTO], error)
+	GetProduct(context.Context, string, string) (product.Product, error)
 }
+
+type IProductOrchestrator interface {
+	IProductReader
+	DeleteProduct(context.Context, string, string) error
+	CreateProductPack(context.Context, string, product.PackFields, string) (product.ProductPack, error)
+	CreateProduct(ctx context.Context, productReq product.CreateProduct, authHeader string) (product.Product, error)
+	UpdateProduct(ctx context.Context, productID string, productReq product.UpdateProduct, authHeader string) (product.Product, error)
+}
+
+var _ IProductOrchestrator = (*ProductOrchestrator)(nil)

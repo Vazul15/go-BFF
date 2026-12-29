@@ -14,7 +14,7 @@ import (
 	"testing/slogtest"
 	"time"
 
-	"github.com/Vazul15/go-lib-logger/model/logctx"
+	"github.com/Vazul15/go-lib-logger/logctx"
 )
 
 func readRecords(t *testing.T, buffer *bytes.Buffer) []map[string]any {

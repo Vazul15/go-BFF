@@ -7,13 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"bff/internal/model"
 	catalogmodel "bff/internal/model/catalog"
-	"bff/internal/model/product"
 )
 
 func (catalog *CatalogOrchestrator) ListProductsWithAvailability(ctx context.Context, query url.Values, authorization string) (catalogmodel.ProductWithAvailabilityList, error) {
-	products, err := catalog.productsHandler.GetProducts(ctx, query, authorization)
+	products, err := catalog.productsHandler.GetAdminProducts(ctx, query, authorization)
 	if err != nil {
 		return catalogmodel.ProductWithAvailabilityList{}, err
 	}
@@ -37,10 +35,10 @@ func (catalog *CatalogOrchestrator) ListProductsWithAvailability(ctx context.Con
 			case <-inventoryCtx.Done():
 				return
 			}
-			if inventoryCtx.Err() != nil {
+			if ctx.Err() != nil || inventoryCtx.Err() != nil {
 				return
 			}
-			availability, err := catalog.inventoryHandler.GetAvailability(inventoryCtx, product.PublicID, authorization)
+			availability, err := catalog.inventoryHandler.GetAvailability(inventoryCtx, product.PublicID, "")
 			if err != nil {
 				if inventoryCtx.Err() == nil {
 					slog.WarnContext(ctx, "inventory availability unavailable", "product_id", product.PublicID)
@@ -52,12 +50,4 @@ func (catalog *CatalogOrchestrator) ListProductsWithAvailability(ctx context.Con
 	}
 	workers.Wait()
 	return prdcResp, ctx.Err()
-}
-
-func (catalog *CatalogOrchestrator) ListProductDetailed(ctx context.Context, productID, authorization string) (product.Product, error) {
-	return catalog.productsHandler.GetProduct(ctx, productID, authorization)
-}
-
-func (catalog *CatalogOrchestrator) ListProducts(ctx context.Context, query url.Values, authorization string) (model.Page[product.ProductListItemDTO], error) {
-	return catalog.productsHandler.GetProducts(ctx, query, authorization)
 }

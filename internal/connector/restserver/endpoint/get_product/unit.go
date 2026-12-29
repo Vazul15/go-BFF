@@ -2,27 +2,29 @@ package getProduct
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"time"
 
-	"bff/internal/logic/catalog"
+	"bff/internal/connector/restserver/endpoint"
+	"bff/internal/logic/product_management"
 	"bff/internal/model"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
 
-type GetProduct struct{ catalog catalog.ICatalogHandler }
+type GetProduct struct {
+	reader product_management.IProductReader
+}
 
-func New(products catalog.ICatalogHandler) (*GetProduct, error) {
+func New(products product_management.IProductReader) (*GetProduct, error) {
 	if products == nil {
 		return nil, model.ErrMissingDep
 	}
-	return &GetProduct{catalog: products}, nil
+	return &GetProduct{reader: products}, nil
 }
 
-func MustNew(products catalog.ICatalogHandler) *GetProduct {
+func MustNew(products product_management.IProductReader) *GetProduct {
 	handler, err := New(products)
 	if err != nil {
 		panic(err)
@@ -31,24 +33,16 @@ func MustNew(products catalog.ICatalogHandler) *GetProduct {
 }
 
 func (handler *GetProduct) Endpoint(request *gin.Context) {
-	id, err := uuid.Parse(request.Param("id"))
+	id, err := uuid.Parse(request.Param("public_id"))
 	if err != nil {
-		request.JSON(http.StatusBadRequest, gin.H{"message": "Invalid product ID"})
+		endpoint.BadRequest(request, "Invalid product ID")
 		return
 	}
 	ctx, cancel := context.WithTimeout(request.Request.Context(), 15*time.Second)
 	defer cancel()
-	result, err := handler.catalog.ListProductDetailed(ctx, id.String(), request.GetHeader("Authorization"))
+	result, err := handler.reader.GetAdminProduct(ctx, id.String(), request.GetHeader("Authorization"))
 	if err != nil {
-		status := http.StatusBadGateway
-		var upstream *model.UpstreamStatus
-		switch {
-		case errors.Is(err, context.DeadlineExceeded):
-			status = http.StatusGatewayTimeout
-		case errors.As(err, &upstream) && upstream.Code >= 400 && upstream.Code < 500:
-			status = upstream.Code
-		}
-		request.JSON(status, gin.H{"message": http.StatusText(status)})
+		endpoint.RespondError(request, err)
 		return
 	}
 	request.JSON(http.StatusOK, result)
