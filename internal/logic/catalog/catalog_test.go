@@ -4,6 +4,8 @@ import (
 	"bff/internal/connector/restsender"
 	inventoryapi "bff/internal/connector/restsender/inventory"
 	productapi "bff/internal/connector/restsender/products"
+	inventorylogic "bff/internal/logic/inventory"
+	"bff/internal/logic/product_management"
 	"bff/internal/model"
 	"bff/internal/model/product"
 	"context"
@@ -27,7 +29,15 @@ type availabilityProbe struct {
 }
 
 func (probe availabilityProbe) GetProducts(context.Context, url.Values, string) (model.Page[product.ProductListItemDTO], error) {
+	return model.Page[product.ProductListItemDTO]{}, fmt.Errorf("unexpected public listing")
+}
+
+func (probe availabilityProbe) GetAdminProducts(context.Context, url.Values, string) (model.Page[product.ProductListItemDTO], error) {
 	return model.Page[product.ProductListItemDTO]{Items: probe.items}, nil
+}
+
+func (probe availabilityProbe) GetAdminProduct(context.Context, string, string) (product.Product, error) {
+	return product.Product{}, fmt.Errorf("unexpected admin detail lookup during product listing")
 }
 
 func (probe availabilityProbe) GetProduct(context.Context, string, string) (product.Product, error) {
@@ -111,15 +121,15 @@ func TestConcurrentPagesRespectLimitAndCancellation(t *testing.T) {
 func TestProductRows(t *testing.T) {
 	shirtID, dressID := uuid.New(), uuid.New()
 	products := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.URL.Path != "/api/products" || req.URL.Query().Get("page") != "2" || req.Header.Get("Authorization") != "Bearer example" {
+		if req.URL.Path != "/api/products/admin" || req.URL.Query().Get("page") != "2" || req.Header.Get("Authorization") != "Bearer example" {
 			t.Errorf("unexpected products request: %s", req.URL)
 		}
 		fmt.Fprintf(w, `{"items":[{"public_id":"%s","name":"Shirt"},{"public_id":"%s","name":"Dress"}],"page":2,"limit":2,"total":4,"total_pages":2,"has_next":false}`, shirtID, dressID)
 	}))
 	defer products.Close()
 	inventory := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.Header.Get("Authorization") != "Bearer example" {
-			t.Error("missing inventory authorization")
+		if req.Header.Get("Authorization") != "" {
+			t.Error("Products authorization forwarded to Inventory")
 		}
 		switch req.URL.Path {
 		case "/api/inventory/availability/products/" + shirtID.String():
@@ -135,7 +145,7 @@ func TestProductRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog, err := New(productapi.MustNew(sender, products.URL), inventoryapi.MustNew(sender, inventory.URL))
+	catalog, err := New(product_management.MustNew(productapi.MustNew(sender, products.URL)), inventorylogic.MustNew(inventoryapi.MustNew(sender, inventory.URL)))
 	if err != nil {
 		t.Fatal(err)
 	}

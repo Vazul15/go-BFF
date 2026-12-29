@@ -2,27 +2,27 @@ package getProducts
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
+	"bff/internal/connector/restserver/endpoint"
 	"bff/internal/logic/catalog"
 	"bff/internal/model"
 
 	"github.com/gin-gonic/gin"
 )
 
-type GetProductsWithAvailability struct{ catalog catalog.ICatalogHandler }
+type GetProductsWithAvailability struct{ catalog catalog.ICatalogOrchestrator }
 
-func New(products catalog.ICatalogHandler) (*GetProductsWithAvailability, error) {
+func New(products catalog.ICatalogOrchestrator) (*GetProductsWithAvailability, error) {
 	if products == nil {
 		return nil, fmt.Errorf("missing product catalog: %w", model.ErrMissingDep)
 	}
 	return &GetProductsWithAvailability{products}, nil
 }
 
-func MustNew(products catalog.ICatalogHandler) *GetProductsWithAvailability {
+func MustNew(products catalog.ICatalogOrchestrator) *GetProductsWithAvailability {
 	endpoint, err := New(products)
 	if err != nil {
 		panic(err)
@@ -35,15 +35,7 @@ func (products *GetProductsWithAvailability) Endpoint(request *gin.Context) {
 	defer cancel()
 	page, err := products.catalog.ListProductsWithAvailability(ctx, request.Request.URL.Query(), request.GetHeader("Authorization"))
 	if err != nil {
-		status := http.StatusBadGateway
-		var upstream *model.UpstreamStatus
-		switch {
-		case errors.Is(err, context.DeadlineExceeded):
-			status = http.StatusGatewayTimeout
-		case errors.As(err, &upstream) && upstream.Code >= 400 && upstream.Code < 500:
-			status = upstream.Code
-		}
-		request.JSON(status, gin.H{"message": http.StatusText(status)})
+		endpoint.RespondError(request, err)
 		return
 	}
 	request.JSON(http.StatusOK, page)

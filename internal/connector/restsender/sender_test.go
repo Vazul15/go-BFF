@@ -36,11 +36,26 @@ func TestAvailabilityRejectsWrongProduct(t *testing.T) {
 	}
 }
 
+func TestUpdateProductAdminPath(t *testing.T) {
+	productID := uuid.NewString()
+	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodPut || req.URL.Path != "/api/products/admin/"+productID || req.Header.Get("Authorization") != "Bearer example" {
+			t.Errorf("unexpected update request: %s %s", req.Method, req.URL)
+		}
+		fmt.Fprintf(writer, `{"public_id":"%s"}`, productID)
+	}))
+	defer upstream.Close()
+	client := products.MustNew(restsender.MustNew(upstream.Client(), prometheus.NewRegistry()), upstream.URL)
+	if _, err := client.UpdateProduct(context.Background(), productID, product.UpdateProduct{}, "Bearer example"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSendJSON(t *testing.T) {
 	productID, packID := uuid.New(), uuid.New()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var payload product.CreateProduct
-		if req.URL.Path != "/api/products" || req.Method != http.MethodPost || req.Header.Get("Content-Type") != "application/json" || req.Header.Get("Authorization") != "Bearer example" || json.NewDecoder(req.Body).Decode(&payload) != nil || payload.Name != "Serum" || len(payload.Packs) != 1 || payload.Packs[0].Amount != 30 {
+		if req.URL.Path != "/api/products/admin" || req.Method != http.MethodPost || req.Header.Get("Content-Type") != "application/json" || req.Header.Get("Authorization") != "Bearer example" || json.NewDecoder(req.Body).Decode(&payload) != nil || payload.Name != "Serum" || len(payload.Packs) != 1 || payload.Packs[0].Amount != 30 {
 			t.Error("invalid JSON request")
 		}
 		w.WriteHeader(http.StatusCreated)

@@ -1,24 +1,101 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
+	"time"
 )
 
-func TestAdminProductRoute(t *testing.T) {
-	const productID = "550e8400-e29b-41d4-a716-446655440000"
-	product := map[string]any{
-		"public_id": productID, "name": "Face serum", "slug": "face-serum", "brand": "Example",
-		"category": "skincare", "skin_types": []any{"dry"}, "from_price": float64(1200),
-		"currency": "HUF", "main_image_url": "/serum.jpg",
+func TestManagementListeners(t *testing.T) {
+	business, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
 	}
-	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
+	defer business.Close()
+	management, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PORT", fmt.Sprint(business.Addr().(*net.TCPAddr).Port))
+	t.Setenv("MANAGEMENT_ADDR", management.Addr().String())
+	if err := management.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := business.Close(); err != nil {
+		t.Fatal(err)
+	}
+	application, err := Init()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- Entry(ctx, application) }()
+	defer func() {
+		cancel()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Error(err)
+			}
+		case <-time.After(3 * time.Second):
+			t.Error("listeners did not stop")
+		}
+	}()
+	client := &http.Client{Timeout: time.Second}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		response, err := client.Get("http://" + management.Addr().String() + "/readyz")
+		if err == nil {
+			response.Body.Close()
+			if response.StatusCode == http.StatusOK {
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("business listener did not become ready")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	for _, check := range []struct {
+		listener net.Listener
+		path     string
+		code     int
+	}{
+		{management, "/livez", 200}, {management, "/readyz", 200}, {business, "/livez", 404}, {business, "/readyz", 404}, {business, "/metrics", 404},
+		{business, "/api/bff/products/not-a-uuid", 400}, {management, "/api/bff/products/not-a-uuid", 404}, {management, "/metrics", 200},
+	} {
+		response, err := client.Get("http://" + check.listener.Addr().String() + check.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(response.Body)
+		response.Body.Close()
+		if err != nil || response.StatusCode != check.code {
+			t.Fatalf("%s: %d, %v", check.path, response.StatusCode, err)
+		}
+		if check.path == "/metrics" && check.code == 200 && !strings.Contains(string(body), `route="/api/bff/products/:public_id"`) {
+			t.Fatal("business route missing from metrics")
+		}
+	}
+}
+
+func adminCatalogUpstream(t *testing.T, productID string, product map[string]any) http.HandlerFunc {
+	return func(writer http.ResponseWriter, req *http.Request) {
 		switch req.URL.Path {
-		case "/api/products":
+		case "/api/products/admin":
+			if req.Header.Get("Authorization") != "Bearer example" {
+				http.Error(writer, "unauthorized", http.StatusUnauthorized)
+				return
+			}
 			if req.URL.Query().Get("page") == "bad" {
 				http.Error(writer, "private upstream error", 400)
 				return
@@ -36,7 +113,17 @@ func TestAdminProductRoute(t *testing.T) {
 		default:
 			http.NotFound(writer, req)
 		}
-	}))
+	}
+}
+
+func TestAdminProductRoute(t *testing.T) {
+	const productID = "550e8400-e29b-41d4-a716-446655440000"
+	product := map[string]any{
+		"public_id": productID, "name": "Face serum", "slug": "face-serum", "brand": "Example",
+		"category": "skincare", "skin_types": []any{"dry"}, "from_price": float64(1200),
+		"currency": "HUF", "main_image_url": "/serum.jpg",
+	}
+	upstream := httptest.NewServer(adminCatalogUpstream(t, productID, product))
 	defer upstream.Close()
 	t.Setenv("PRODUCTS_API_URL", upstream.URL)
 	t.Setenv("INVENTORY_API_URL", upstream.URL)
@@ -47,10 +134,12 @@ func TestAdminProductRoute(t *testing.T) {
 	application.router.Register(application.server.Router())
 	request := func(path string) *httptest.ResponseRecorder {
 		response := httptest.NewRecorder()
-		application.server.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Authorization", "Bearer example")
+		application.server.Handler().ServeHTTP(response, req)
 		return response
 	}
-	const path = "/api/bff/products"
+	const path = "/api/bff/products-detailed"
 	response := request(path + "?skin_type=dry")
 	var page struct {
 		Items []map[string]any
@@ -68,10 +157,50 @@ func TestAdminProductRoute(t *testing.T) {
 	}
 }
 
+func TestProductsRouteUsesOnlyPublicProducts(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodGet || req.URL.Path != "/api/products" || req.URL.Query().Get("page") != "2" {
+			t.Errorf("unexpected upstream request: %s %s", req.Method, req.URL)
+			http.NotFound(writer, req)
+			return
+		}
+		fmt.Fprint(writer, `{"items":[{"name":"Serum"}],"page":2}`)
+	}))
+	defer upstream.Close()
+	t.Setenv("PRODUCTS_API_URL", upstream.URL)
+	t.Setenv("INVENTORY_API_URL", upstream.URL)
+	application, err := Init()
+	if err != nil {
+		t.Fatal(err)
+	}
+	application.router.Register(application.server.Router())
+	response := httptest.NewRecorder()
+	application.server.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/bff/products?page=2", nil))
+	var page struct {
+		Items []map[string]any
+		Page  int
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil || response.Code != http.StatusOK || page.Page != 2 || len(page.Items) != 1 || page.Items[0]["name"] != "Serum" {
+		t.Fatalf("unexpected public list: %d %s", response.Code, response.Body)
+	}
+	if _, exists := page.Items[0]["availability"]; exists {
+		t.Fatal("public list unexpectedly contains availability")
+	}
+}
+
 func TestLocalAddinDefaults(t *testing.T) {
 	t.Setenv("PRODUCTS_API_URL", "")
 	t.Setenv("INVENTORY_API_URL", "")
-	sender := loadConfig().sender
+	t.Setenv("MANAGEMENT_ADDR", "")
+	t.Setenv("TLS_TRUST_STORE_PATH", "/etc/bff/ca.pem")
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ManagementAddress != ":9090" || cfg.TLSTrustStorePath != "/etc/bff/ca.pem" {
+		t.Fatalf("unexpected cmd settings: %q, %q", cfg.ManagementAddress, cfg.TLSTrustStorePath)
+	}
+	sender := cfg.sender
 	if sender.ProductsURL != "http://localhost:8080" || sender.InventoryURL != "http://localhost:8090" {
 		t.Fatalf("unexpected local addin URLs: %q, %q", sender.ProductsURL, sender.InventoryURL)
 	}

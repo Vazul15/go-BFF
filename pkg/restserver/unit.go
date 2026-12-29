@@ -83,16 +83,26 @@ func (s *Server) Entry(ctx context.Context) error {
 	}
 	s.entryStarted = true
 	s.wiring.Unlock()
+	requests, cancelRequests := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancelRequests()
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.cfg.Port),
 		Handler:           s.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
-		BaseContext:       func(net.Listener) context.Context { return ctx },
+		ReadTimeout:       15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		BaseContext:       func(net.Listener) context.Context { return requests },
 	}
 	slog.InfoContext(ctx, "HTTP server starting", "address", httpServer.Addr, "application", s.cfg.Application)
+	listener, err := net.Listen("tcp", httpServer.Addr)
+	if err != nil {
+		return fmt.Errorf("http server: %w", err)
+	}
+	s.serving.Store(true)
+	defer s.serving.Store(false)
 	serveErr := make(chan error, 1)
 	go func() {
-		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := httpServer.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serveErr <- fmt.Errorf("http server: %w", err)
 			return
 		}
@@ -102,6 +112,7 @@ func (s *Server) Entry(ctx context.Context) error {
 	case err := <-serveErr:
 		return err
 	case <-ctx.Done():
+		s.serving.Store(false)
 	}
 
 	// MAY (CTX-04): Preserve context values while giving shutdown its own deadline.
@@ -109,6 +120,7 @@ func (s *Server) Entry(ctx context.Context) error {
 	defer cancel()
 	var shutdownErr error
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		cancelRequests()
 		shutdownErr = fmt.Errorf("http server shutdown: %w", err)
 		if closeErr := httpServer.Close(); closeErr != nil {
 			shutdownErr = errors.Join(shutdownErr, fmt.Errorf("http server close: %w", closeErr))

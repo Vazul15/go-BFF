@@ -14,5 +14,9 @@ type IReceiptWriter interface {
 	CreateStockReceipt(context.Context, inventorymodel.CreateStockReceipt, string) (inventorymodel.StockReceipt, error)
 }
 
-var _ IAvailabilityHandler = (*InventoryClient)(nil)
-var _ IReceiptWriter = (*InventoryClient)(nil)
+type IInventoryHandler interface {
+	IAvailabilityHandler
+	IReceiptWriter
+}
+
+var _ IInventoryHandler = (*InventoryClient)(nil)

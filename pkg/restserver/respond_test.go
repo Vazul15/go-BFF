@@ -14,7 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Vazul15/go-lib-restserver/connector/restserver"
+	"github.com/Vazul15/go-lib-restserver"
 	"github.com/Vazul15/go-lib-restserver/model/resterror"
 )
 

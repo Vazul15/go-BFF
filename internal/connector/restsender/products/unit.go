@@ -7,9 +7,15 @@ import (
 )
 
 type ProductsClient struct {
-	sender      restsender.ISender
-	productsURL string
+	sender           restsender.ISender
+	productsURL      string
+	adminProductsURL string
 }
+
+const (
+	adminProductEndpoint  = "/api/products/admin"
+	productsEndpoint       = "/api/products"
+)
 
 func New(sender restsender.ISender, baseURL string) (*ProductsClient, error) {
 	if sender == nil {
@@ -19,7 +25,7 @@ func New(sender restsender.ISender, baseURL string) (*ProductsClient, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &ProductsClient{sender: sender, productsURL: base + "/api/products"}, nil
+	return &ProductsClient{sender: sender, productsURL: base + productsEndpoint, adminProductsURL: base + adminProductEndpoint}, nil
 }
 
 func MustNew(sender restsender.ISender, baseURL string) *ProductsClient {

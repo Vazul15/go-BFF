@@ -1,12 +1,7 @@
 .DEFAULT_GOAL := help
 .DELETE_ON_ERROR:
 
-LIVENESS_PATH?=/health/live
-READINESS_PATH?=/health/ready
-METRICS_PATH?=/metrics
-HEALTH_LIVE_ENDPOINT?=$(LIVENESS_PATH)
-HEALTH_READY_ENDPOINT?=$(READINESS_PATH)
-METRICS_ENDPOINT?=$(METRICS_PATH)
+MANAGEMENT_HOST_PORT ?= 9091
 LOG_LEVEL ?= INFO
 
 PORT ?= 8091
@@ -16,11 +11,7 @@ IMAGE_NAME ?= $(if $(DOCKER_IMAGE_PREFIX),$(DOCKER_IMAGE_PREFIX)/)$(APP_NAME)
 VERSION ?= $(APP_VERSION_TAG)
 IMAGE ?= $(IMAGE_NAME):$(VERSION)
 
-.PHONY: help image image-run
-
-# Show the available Podman targets.
-help:
-	@printf '%s\n' 'make image      Build $(IMAGE)' 'make image-run  Run $(IMAGE) on port $(PORT)'
+.PHONY: image image-run
 
 # Build the application image.
 image:
@@ -34,11 +25,10 @@ image-run:
 		--pull=never \
 		-e "APP_NAME=$(APP_NAME)" \
 		-e "PORT=$(PORT)" \
-		-e "HEALTH_LIVE_ENDPOINT=$(HEALTH_LIVE_ENDPOINT)" \
-		-e "HEALTH_READY_ENDPOINT=$(HEALTH_READY_ENDPOINT)" \
-		-e "METRICS_ENDPOINT=$(METRICS_ENDPOINT)" \
+		-e "MANAGEMENT_ADDR=:9090" \
 		-e "LOG_LEVEL=$(LOG_LEVEL)" \
 		-e "PRODUCTS_API_URL=$${PRODUCTS_API_URL:-http://host.containers.internal:8080}" \
 		-e "INVENTORY_API_URL=$${INVENTORY_API_URL:-http://host.containers.internal:8090}" \
 		-p "$(PORT):$(PORT)" \
+		-p "127.0.0.1:$(MANAGEMENT_HOST_PORT):9090" \
 		"$(IMAGE)"

@@ -13,8 +13,6 @@ type Sender struct {
 	requests *prometheus.CounterVec
 }
 
-var _ ISender = (*Sender)(nil)
-
 func New(client restclient.Doer, registry prometheus.Registerer) (*Sender, error) {
 	if client == nil || registry == nil {
 		return nil, fmt.Errorf("%w: missing client or metrics registry", model.ErrMissingDep)
