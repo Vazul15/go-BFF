@@ -28,6 +28,14 @@ func (prdOrch *ProductOrchestrator) CreateProductPack(ctx context.Context, produ
 	return prdOrch.productHandler.CreateProductPack(ctx, productID, pack, authHeader)
 }
 
+func (prdOrch *ProductOrchestrator) UpdateProductPack(ctx context.Context, packID string, update product.UpdateProductPack, authHeader string) (product.ProductPack, error) {
+	return prdOrch.productHandler.UpdateProductPack(ctx, packID, update, authHeader)
+}
+
+func (prdOrch *ProductOrchestrator) DeleteProductPack(ctx context.Context, packID, authHeader string) error {
+	return prdOrch.productHandler.DeleteProductPack(ctx, packID, authHeader)
+}
+
 func (prdOrch *ProductOrchestrator) CreateProduct(ctx context.Context, productreq product.CreateProduct, authHeader string) (product.Product, error) {
 	productResp, err := prdOrch.productHandler.CreateProduct(ctx, productreq, authHeader)
 	if err != nil {

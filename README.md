@@ -19,6 +19,8 @@ All paths below are relative to `/api/bff`.
 | Inspect a product        | `GET /products/:public_id`                                                  | Includes drafts and pack details.                                                                                    |
 | Create, update or delete | `POST /products`, `PUT /products/:public_id`, `DELETE /products/:public_id` | Updates require the current version; a stale version returns `409`.                                                  |
 | Add a pack               | `POST /products/:public_id/packs`                                           | Prices and quantities belong to the pack.                                                                            |
+| Update a pack            | `PUT /products/packs/:public_id`                                            | Send the pack fields and its current `version`. Returns the updated pack (`200`), or `409` for a stale version.      |
+| Delete a pack            | `DELETE /products/packs/:public_id`                                         | No request body. Returns `204` with no response body.                                                                |
 | Receive stock            | `POST /stock-receipts`                                                      | Each line identifies a pack and lot. A receipt **adds** stock; check Inventory before retrying an unconfirmed write. |
 
 ## Run locally

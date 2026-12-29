@@ -1,4 +1,4 @@
-gARG GO_VERSION=1.27.5
+ARG GO_VERSION=1.27.5
 ARG GO_BUILDER=docker.io/library/golang:${GO_VERSION}-alpine
 ARG RUNTIME_IMAGE=gcr.io/distroless/static-debian12:nonroot
 
