@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"bff/internal/connector/restserver/endpoint"
-	"bff/internal/logic/product_management"
+	productLogic "bff/internal/logic/product"
 	"bff/internal/model"
 	"bff/internal/model/product"
 
@@ -15,17 +15,17 @@ import (
 )
 
 type PostProduct struct {
-	product product_management.IProductOrchestrator
+	product productLogic.IProductOrchestrator
 }
 
-func New(productManager product_management.IProductOrchestrator) (*PostProduct, error) {
+func New(productManager productLogic.IProductOrchestrator) (*PostProduct, error) {
 	if productManager == nil {
 		return nil, fmt.Errorf("missing product management: %w", model.ErrMissingDep)
 	}
 	return &PostProduct{product: productManager}, nil
 }
 
-func MustNew(productManager product_management.IProductOrchestrator) *PostProduct {
+func MustNew(productManager productLogic.IProductOrchestrator) *PostProduct {
 	endpoint, err := New(productManager)
 	if err != nil {
 		panic(err)

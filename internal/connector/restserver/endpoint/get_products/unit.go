@@ -1,4 +1,4 @@
-package getProducts
+package get_products
 
 import (
 	"context"
@@ -7,24 +7,24 @@ import (
 	"time"
 
 	"bff/internal/connector/restserver/endpoint"
-	"bff/internal/logic/product_management"
+	productLogic "bff/internal/logic/product"
 	"bff/internal/model"
 
 	"github.com/gin-gonic/gin"
 )
 
 type GetProducts struct {
-	reader product_management.IProductReader
+	reader productLogic.IProductReader
 }
 
-func New(products product_management.IProductReader) (*GetProducts, error) {
+func New(products productLogic.IProductReader) (*GetProducts, error) {
 	if products == nil {
 		return nil, fmt.Errorf("missing product reader: %w", model.ErrMissingDep)
 	}
 	return &GetProducts{products}, nil
 }
 
-func MustNew(products product_management.IProductReader) *GetProducts {
+func MustNew(products productLogic.IProductReader) *GetProducts {
 	endpoint, err := New(products)
 	if err != nil {
 		panic(err)

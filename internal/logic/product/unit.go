@@ -1,4 +1,4 @@
-package product_management
+package product
 
 import (
 	"bff/internal/connector/restsender/products"

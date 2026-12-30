@@ -7,9 +7,10 @@ import (
 )
 
 type InventoryClient struct {
-	sender          restsender.ISender
-	availabilityURL string
-	receiptURL      string
+	sender              restsender.ISender
+	availabilityURL     string
+	packAvailabilityURL string
+	receiptURL          string
 }
 
 func New(sender restsender.ISender, baseURL string) (*InventoryClient, error) {
@@ -20,7 +21,7 @@ func New(sender restsender.ISender, baseURL string) (*InventoryClient, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &InventoryClient{sender: sender, availabilityURL: base + "/api/inventory/availability/products/", receiptURL: base + "/api/inventory/stock-receipts"}, nil
+	return &InventoryClient{sender: sender, availabilityURL: base + "/api/inventory/availability/products/", packAvailabilityURL: base + "/api/inventory/availability/packs/", receiptURL: base + "/api/inventory/stock-receipts"}, nil
 }
 
 func MustNew(sender restsender.ISender, baseURL string) *InventoryClient {

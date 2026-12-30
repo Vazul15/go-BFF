@@ -10,7 +10,7 @@ import (
 	catalogmodel "bff/internal/model/catalog"
 )
 
-func (catalog *CatalogOrchestrator) ListProductsWithAvailability(ctx context.Context, query url.Values, authorization string) (catalogmodel.ProductWithAvailabilityList, error) {
+func (catalog *CatalogOrchestrator) GetProductsWithAvailability(ctx context.Context, query url.Values, authorization string) (catalogmodel.ProductWithAvailabilityList, error) {
 	products, err := catalog.productsHandler.GetAdminProducts(ctx, query, authorization)
 	if err != nil {
 		return catalogmodel.ProductWithAvailabilityList{}, err
@@ -50,4 +50,30 @@ func (catalog *CatalogOrchestrator) ListProductsWithAvailability(ctx context.Con
 	}
 	workers.Wait()
 	return prdcResp, ctx.Err()
+}
+
+func (catalog *CatalogOrchestrator) GetProductPacksWithAvailability(ctx context.Context, packID, authorization string) (catalogmodel.ProductPackWithAvailability, error) {
+	pack, err := catalog.productsHandler.GetAdminProductPacks(ctx, packID, authorization)
+	if err != nil {
+		return catalogmodel.ProductPackWithAvailability{}, err
+	}
+	result := catalogmodel.ProductPackWithAvailability{ProductPack: pack}
+	inventoryCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	select {
+	case catalog.inventorySlots <- struct{}{}:
+		defer func() { <-catalog.inventorySlots }()
+	case <-inventoryCtx.Done():
+		return result, ctx.Err()
+	}
+	if inventoryCtx.Err() != nil {
+		return result, ctx.Err()
+	}
+	availability, err := catalog.inventoryHandler.GetPackAvailability(inventoryCtx, pack.PublicID, "")
+	if err == nil {
+		result.Availability = availability
+	} else if inventoryCtx.Err() == nil {
+		slog.WarnContext(ctx, "inventory availability unavailable", "product_pack_id", pack.PublicID)
+	}
+	return result, ctx.Err()
 }

@@ -1,4 +1,4 @@
-package product_management
+package product
 
 import (
 	"context"
@@ -9,10 +9,11 @@ import (
 )
 
 type IProductReader interface {
+	GetProduct(context.Context, string, string) (product.Product, error)
 	GetProducts(context.Context, url.Values, string) (model.Page[product.ProductListItemDTO], error)
 	GetAdminProduct(context.Context, string, string) (product.Product, error)
 	GetAdminProducts(context.Context, url.Values, string) (model.Page[product.ProductListItemDTO], error)
-	GetProduct(context.Context, string, string) (product.Product, error)
+	GetAdminProductPacks(context.Context, string, string) (product.ProductPack, error)
 }
 
 type IProductOrchestrator interface {

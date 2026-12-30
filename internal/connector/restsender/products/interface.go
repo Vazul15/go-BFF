@@ -13,6 +13,7 @@ type IProductReader interface {
 	GetAdminProduct(context.Context, string, string) (product.Product, error)
 	GetProducts(context.Context, url.Values, string) (model.Page[product.ProductListItemDTO], error)
 	GetAdminProducts(context.Context, url.Values, string) (model.Page[product.ProductListItemDTO], error)
+	GetAdminProductPacks(context.Context, string, string) (product.ProductPack, error)
 }
 
 type IProductHandler interface {

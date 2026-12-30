@@ -6,23 +6,24 @@ import (
 	"bff/internal/connector/restsender/products"
 	"bff/internal/connector/restserver/endpoint/delete_product"
 	"bff/internal/connector/restserver/endpoint/delete_product_pack"
-	getProduct "bff/internal/connector/restserver/endpoint/get_product"
-	getProducts "bff/internal/connector/restserver/endpoint/get_products"
-	withAvailability "bff/internal/connector/restserver/endpoint/get_products_with_availability"
+	"bff/internal/connector/restserver/endpoint/get_product"
+	"bff/internal/connector/restserver/endpoint/get_product_pack_availability"
+	"bff/internal/connector/restserver/endpoint/get_products"
+	"bff/internal/connector/restserver/endpoint/get_products_with_availability"
 	"bff/internal/connector/restserver/endpoint/post_product"
 	"bff/internal/connector/restserver/endpoint/post_product_pack"
-	createStockReceipt "bff/internal/connector/restserver/endpoint/post_stock_receipt"
+	"bff/internal/connector/restserver/endpoint/post_stock_receipt"
 	"bff/internal/connector/restserver/endpoint/put_product"
 	"bff/internal/connector/restserver/endpoint/put_product_pack"
 	"bff/internal/connector/restserver/router"
-	"bff/internal/logic/catalog"
-	inventorylogic "bff/internal/logic/inventory"
-	"bff/internal/logic/product_management"
+	catalogLogic "bff/internal/logic/catalog"
+	inventoryLogic "bff/internal/logic/inventory"
+	productLogic "bff/internal/logic/product"
 	"bff/pkg/restclient"
 	"log/slog"
 	"time"
 
-	"github.com/Vazul15/go-lib-logger"
+	logger "github.com/Vazul15/go-lib-logger"
 	restserver "github.com/Vazul15/go-lib-restserver"
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -40,42 +41,58 @@ func Init() (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	log, err := logger.New(cfg.logger)
+
+	loggerInit(cfg)
+	registry := prometheus.NewRegistry()
+	productSender, inventorySender := restSenderInit(cfg, registry)
+	productOrch, inventoryOrch, catalogOrch := orchestratorsInit(productSender, inventorySender)
+	server, routes := restServerInit(cfg.serverCfg, registry, productOrch, inventoryOrch, catalogOrch)
+
+	return &app{server: server, router: routes, managementAddress: cfg.ManagementAddress,
+		shutdownTimeout: cfg.serverCfg.ShutdownTimeout, registry: registry}, nil
+}
+
+func restSenderInit(cfg config, registry *prometheus.Registry) (productSender *products.ProductsClient, inventorySender *inventory.InventoryClient) {
+	client := restclient.MustNew(cfg.clientCfg)
+	sender := restsender.MustNew(client, registry)
+	productSender = products.MustNew(sender, cfg.senderCfg.ProductsURL)
+	inventorySender = inventory.MustNew(sender, cfg.senderCfg.InventoryURL)
+
+	return productSender, inventorySender
+}
+
+func orchestratorsInit(productSender *products.ProductsClient, inventorySender *inventory.InventoryClient) (productOrch *productLogic.ProductOrchestrator, inventoryOrch *inventoryLogic.InventoryOrchestrator, catalogOrch *catalogLogic.CatalogOrchestrator) {
+	productOrch = productLogic.MustNew(productSender)
+	inventoryOrch = inventoryLogic.MustNew(inventorySender)
+	catalogOrch = catalogLogic.MustNew(productOrch, inventoryOrch)
+
+	return productOrch, inventoryOrch, catalogOrch
+}
+
+func restServerInit(cfg restserver.Config, registry *prometheus.Registry, productOrch *productLogic.ProductOrchestrator, inventoryOrch *inventoryLogic.InventoryOrchestrator, catalogOrch *catalogLogic.CatalogOrchestrator) (*restserver.Server, *router.Router) {
+	server := restserver.MustNew(cfg, restserver.WithMetricsRegisterer(registry))
+
+	routes := router.MustNew(
+		get_product.MustNew(productOrch),
+		get_products.MustNew(productOrch),
+		get_products_with_availability.MustNew(catalogOrch),
+		get_product_pack_availability.MustNew(catalogOrch),
+		post_product.MustNew(productOrch),
+		post_product_pack.MustNew(productOrch),
+		post_stock_receipt.MustNew(inventoryOrch),
+		put_product.MustNew(productOrch),
+		put_product_pack.MustNew(productOrch),
+		delete_product.MustNew(productOrch),
+		delete_product_pack.MustNew(productOrch),
+	)
+
+	return server, routes
+}
+
+func loggerInit(cfg config) {
+	log, err := logger.New(cfg.loggerCfg)
 	if err != nil {
-		return nil, err
+		panic(err)
 	}
 	slog.SetDefault(log)
-	client, err := restclient.New(cfg.client)
-	if err != nil {
-		return nil, err
-	}
-	registry := prometheus.NewRegistry()
-	if err := cfg.sender.Validate(); err != nil {
-		return nil, err
-	}
-	sender, err := restsender.New(client, registry)
-	if err != nil {
-		return nil, err
-	}
-	productLogic := product_management.MustNew(products.MustNew(sender, cfg.sender.ProductsURL))
-	stockLogic := inventorylogic.MustNew(inventory.MustNew(sender, cfg.sender.InventoryURL))
-	catalogHandler := catalog.MustNew(productLogic, stockLogic)
-	routes := router.MustNew(
-		getProduct.MustNew(productLogic),
-		getProducts.MustNew(productLogic),
-		withAvailability.MustNew(catalogHandler),
-		post_product.MustNew(productLogic),
-		post_product_pack.MustNew(productLogic),
-		createStockReceipt.MustNew(stockLogic),
-		put_product.MustNew(productLogic),
-		put_product_pack.MustNew(productLogic),
-		delete_product.MustNew(productLogic),
-		delete_product_pack.MustNew(productLogic),
-	)
-	server, err := restserver.New(cfg.server, restserver.WithMetricsRegisterer(registry))
-	if err != nil {
-		return nil, err
-	}
-	return &app{server: server, router: routes, managementAddress: cfg.ManagementAddress,
-		shutdownTimeout: cfg.server.ShutdownTimeout, registry: registry}, nil
 }
