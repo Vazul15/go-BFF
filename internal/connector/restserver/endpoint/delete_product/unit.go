@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"bff/internal/connector/restserver/endpoint"
-	"bff/internal/logic/product_management"
+	productLogic "bff/internal/logic/product"
 	"bff/internal/model"
 
 	"github.com/gin-gonic/gin"
@@ -15,17 +15,17 @@ import (
 )
 
 type DeleteProduct struct {
-	products product_management.IProductOrchestrator
+	products productLogic.IProductOrchestrator
 }
 
-func New(products product_management.IProductOrchestrator) (*DeleteProduct, error) {
+func New(products productLogic.IProductOrchestrator) (*DeleteProduct, error) {
 	if products == nil {
 		return nil, model.ErrMissingDep
 	}
 	return &DeleteProduct{products: products}, nil
 }
 
-func MustNew(products product_management.IProductOrchestrator) *DeleteProduct {
+func MustNew(products productLogic.IProductOrchestrator) *DeleteProduct {
 	handler, err := New(products)
 	if err != nil {
 		panic(err)
@@ -45,5 +45,5 @@ func (handler *DeleteProduct) Endpoint(request *gin.Context) {
 		endpoint.RespondError(request, err)
 		return
 	}
-	request.Status(http.StatusNoContent)
+	request.JSON(http.StatusNoContent, nil)
 }

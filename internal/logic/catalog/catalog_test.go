@@ -5,7 +5,7 @@ import (
 	inventoryapi "bff/internal/connector/restsender/inventory"
 	productapi "bff/internal/connector/restsender/products"
 	inventorylogic "bff/internal/logic/inventory"
-	"bff/internal/logic/product_management"
+	productLogic "bff/internal/logic/product"
 	"bff/internal/model"
 	"bff/internal/model/product"
 	"context"
@@ -48,6 +48,14 @@ func (probe availabilityProbe) GetAvailability(ctx context.Context, id uuid.UUID
 	return probe.lookup(ctx, id)
 }
 
+func (probe availabilityProbe) GetAdminProductPacks(context.Context, string, string) (product.ProductPack, error) {
+	return product.ProductPack{}, fmt.Errorf("unexpected pack detail lookup during product listing")
+}
+
+func (probe availabilityProbe) GetPackAvailability(context.Context, uuid.UUID, string) (*int, error) {
+	return nil, fmt.Errorf("unexpected pack availability lookup during product listing")
+}
+
 func TestAvailabilityBudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		items := make([]product.ProductListItemDTO, 12)
@@ -67,7 +75,7 @@ func TestAvailabilityBudget(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 		defer cancel()
 		start := time.Now()
-		page, err := MustNew(probe, probe).ListProductsWithAvailability(ctx, nil, "")
+		page, err := MustNew(probe, probe).GetProductsWithAvailability(ctx, nil, "")
 		if err != nil || len(page.Items) != len(items) || time.Since(start) != 2*time.Second || len(started) != len(items) {
 			t.Fatalf("elapsed=%v started=%d items=%d err=%v", time.Since(start), len(started), len(page.Items), err)
 		}
@@ -100,7 +108,7 @@ func TestConcurrentPagesRespectLimitAndCancellation(t *testing.T) {
 		defer cancel()
 		results := make(chan error, 2)
 		for range 2 {
-			go func() { _, err := catalog.ListProductsWithAvailability(ctx, nil, ""); results <- err }()
+			go func() { _, err := catalog.GetProductsWithAvailability(ctx, nil, ""); results <- err }()
 		}
 		synctest.Wait()
 		if got := len(started); got != maxConcurrentInventoryRequests {
@@ -145,11 +153,11 @@ func TestProductRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog, err := New(product_management.MustNew(productapi.MustNew(sender, products.URL)), inventorylogic.MustNew(inventoryapi.MustNew(sender, inventory.URL)))
+	catalog, err := New(productLogic.MustNew(productapi.MustNew(sender, products.URL)), inventorylogic.MustNew(inventoryapi.MustNew(sender, inventory.URL)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := catalog.ListProductsWithAvailability(context.Background(), url.Values{"page": {"2"}}, "Bearer example")
+	page, err := catalog.GetProductsWithAvailability(context.Background(), url.Values{"page": {"2"}}, "Bearer example")
 	if err != nil {
 		t.Fatal(err)
 	}

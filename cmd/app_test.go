@@ -157,6 +157,72 @@ func TestAdminProductRoute(t *testing.T) {
 	}
 }
 
+func productPackAvailabilityUpstream(t *testing.T, packID string, inventoryStatus int) http.HandlerFunc {
+	t.Helper()
+	return func(writer http.ResponseWriter, req *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		switch req.Method + " " + req.URL.Path {
+		case "GET /api/products/admin/packs/" + packID:
+			if got := req.Header.Get("Authorization"); got != "Bearer example" {
+				t.Errorf("Products authorization = %q", got)
+			}
+			fmt.Fprintf(writer, `{"public_id":%q,"version":5}`, packID)
+		case "GET /api/inventory/availability/packs/" + packID:
+			if req.Header.Get("Authorization") != "" {
+				t.Error("Inventory received Products authorization")
+			}
+			writer.WriteHeader(inventoryStatus)
+			if inventoryStatus == http.StatusOK {
+				fmt.Fprintf(writer, `{"packPublicID":%q,"availability":0}`, packID)
+			}
+		default:
+			t.Errorf("unexpected upstream request: %s %s", req.Method, req.URL.Path)
+			http.NotFound(writer, req)
+		}
+	}
+}
+
+func TestProductPackAvailabilityRoute(t *testing.T) {
+	const packID = "550e8400-e29b-41d4-a716-446655440000"
+	for _, test := range []struct {
+		name             string
+		inventoryStatus  int
+		wantAvailability string
+	}{
+		{"zero stock", http.StatusOK, "0"},
+		{"unknown stock", http.StatusNotFound, "null"},
+		{"inventory failure", http.StatusServiceUnavailable, "null"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			upstream := httptest.NewServer(productPackAvailabilityUpstream(t, packID, test.inventoryStatus))
+			defer upstream.Close()
+			t.Setenv("PRODUCTS_API_URL", upstream.URL)
+			t.Setenv("INVENTORY_API_URL", upstream.URL)
+			application, err := Init()
+			if err != nil {
+				t.Fatal(err)
+			}
+			application.router.Register(application.server.Router())
+			response := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/api/bff/availability/packs/"+packID, nil)
+			req.Header.Set("Authorization", "Bearer example")
+			application.server.Handler().ServeHTTP(response, req)
+
+			var result struct {
+				Pack struct {
+					PublicID string `json:"public_id"`
+					Version  int    `json:"version"`
+				} `json:"product_pack"`
+				Availability json.RawMessage `json:"availability"`
+			}
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || response.Code != http.StatusOK ||
+				result.Pack.PublicID != packID || result.Pack.Version != 5 || string(result.Availability) != test.wantAvailability {
+				t.Fatalf("unexpected response: %d %s", response.Code, response.Body)
+			}
+		})
+	}
+}
+
 func TestProductsRouteUsesOnlyPublicProducts(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
 		if req.Method != http.MethodGet || req.URL.Path != "/api/products" || req.URL.Query().Get("page") != "2" {
@@ -200,7 +266,7 @@ func TestLocalAddinDefaults(t *testing.T) {
 	if cfg.ManagementAddress != ":9090" || cfg.TLSTrustStorePath != "/etc/bff/ca.pem" {
 		t.Fatalf("unexpected cmd settings: %q, %q", cfg.ManagementAddress, cfg.TLSTrustStorePath)
 	}
-	sender := cfg.sender
+	sender := cfg.senderCfg
 	if sender.ProductsURL != "http://localhost:8080" || sender.InventoryURL != "http://localhost:8090" {
 		t.Fatalf("unexpected local addin URLs: %q, %q", sender.ProductsURL, sender.InventoryURL)
 	}

@@ -13,6 +13,10 @@ func (orch *InventoryOrchestrator) GetAvailability(ctx context.Context, productI
 	return orch.handler.GetAvailability(ctx, productID, authorization)
 }
 
+func (orch *InventoryOrchestrator) GetPackAvailability(ctx context.Context, packID uuid.UUID, authorization string) (*int, error) {
+	return orch.handler.GetPackAvailability(ctx, packID, authorization)
+}
+
 func (orch *InventoryOrchestrator) CreateStockReceipt(ctx context.Context, receipt inventorymodel.CreateStockReceipt, authorization string) (inventorymodel.StockReceipt, error) {
 	return orch.handler.CreateStockReceipt(ctx, receipt, authorization)
 }

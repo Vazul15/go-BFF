@@ -12,3 +12,8 @@ type ProductWithAvailability struct {
 	product.ProductListItemDTO
 	Availability *int `json:"availability"`
 }
+
+type ProductPackWithAvailability struct {
+	product.ProductPack `json:"product_pack"`
+	Availability        *int `json:"availability"`
+}

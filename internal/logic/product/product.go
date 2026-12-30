@@ -1,4 +1,4 @@
-package product_management
+package product
 
 import (
 	"context"
@@ -22,6 +22,10 @@ func (prdOrch *ProductOrchestrator) GetAdminProduct(ctx context.Context, product
 
 func (prdOrch *ProductOrchestrator) GetAdminProducts(ctx context.Context, query url.Values, authHeader string) (model.Page[product.ProductListItemDTO], error) {
 	return prdOrch.productHandler.GetAdminProducts(ctx, query, authHeader)
+}
+
+func (prdOrch *ProductOrchestrator) GetAdminProductPacks(ctx context.Context, pathId string, authHeader string) (product.ProductPack, error) {
+	return prdOrch.productHandler.GetAdminProductPacks(ctx, pathId, authHeader)
 }
 
 func (prdOrch *ProductOrchestrator) CreateProductPack(ctx context.Context, productID string, pack product.PackFields, authHeader string) (product.ProductPack, error) {

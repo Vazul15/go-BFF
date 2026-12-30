@@ -7,7 +7,8 @@ import (
 )
 
 type ICatalogOrchestrator interface {
-	ListProductsWithAvailability(context.Context, url.Values, string) (catalogmodel.ProductWithAvailabilityList, error)
+	GetProductsWithAvailability(context.Context, url.Values, string) (catalogmodel.ProductWithAvailabilityList, error)
+	GetProductPacksWithAvailability(context.Context, string, string) (catalogmodel.ProductPackWithAvailability, error)
 }
 
 var _ ICatalogOrchestrator = (*CatalogOrchestrator)(nil)

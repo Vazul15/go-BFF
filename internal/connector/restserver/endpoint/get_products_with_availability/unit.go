@@ -1,4 +1,4 @@
-package getProducts
+package get_products_with_availability
 
 import (
 	"context"
@@ -33,7 +33,7 @@ func MustNew(products catalog.ICatalogOrchestrator) *GetProductsWithAvailability
 func (products *GetProductsWithAvailability) Endpoint(request *gin.Context) {
 	ctx, cancel := context.WithTimeout(request.Request.Context(), 15*time.Second)
 	defer cancel()
-	page, err := products.catalog.ListProductsWithAvailability(ctx, request.Request.URL.Query(), request.GetHeader("Authorization"))
+	page, err := products.catalog.GetProductsWithAvailability(ctx, request.Request.URL.Query(), request.GetHeader("Authorization"))
 	if err != nil {
 		endpoint.RespondError(request, err)
 		return

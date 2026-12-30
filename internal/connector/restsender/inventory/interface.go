@@ -9,6 +9,7 @@ import (
 
 type IAvailabilityHandler interface {
 	GetAvailability(context.Context, uuid.UUID, string) (*int, error)
+	GetPackAvailability(context.Context, uuid.UUID, string) (*int, error)
 }
 type IReceiptWriter interface {
 	CreateStockReceipt(context.Context, inventorymodel.CreateStockReceipt, string) (inventorymodel.StockReceipt, error)

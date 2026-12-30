@@ -34,6 +34,13 @@ func (client *ProductsClient) GetAdminProducts(ctx context.Context, query url.Va
 	return prdListResp, err
 }
 
+func (client *ProductsClient) GetAdminProductPacks(ctx context.Context, packID string, authorization string) (product.ProductPack, error) {
+	address := client.adminProductsURL + "/packs/" + packID
+	var result product.ProductPack
+	err := client.sender.Send(ctx, restsender.Request{Operation: "get_admin_product_pack", Method: http.MethodGet, URL: address, Authorization: authorization, ExpectedStatus: http.StatusOK}, &result)
+	return result, err
+}
+
 func (client *ProductsClient) GetProducts(ctx context.Context, query url.Values, authorization string) (model.Page[product.ProductListItemDTO], error) {
 	address := client.productsURL
 	if encoded := query.Encode(); encoded != "" {
